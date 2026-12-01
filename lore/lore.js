@@ -27,7 +27,7 @@
         '<span class="num">' + pct(s.p0) + "</span>" +
         '<div class="track"><i style="width:' + (s.p0 * 100).toFixed(1) + '%"></i></div>' +
       "</div>" +
-      '<p class="test">' + why + " " + esc(s.season) + ".</p></section>";
+      '<p class="test">' + why + " " + esc(s.season.charAt(0).toUpperCase() + s.season.slice(1)) + ".</p></section>";
   }).join("");
   $("cards").innerHTML = html;
   var n = D.sayings.filter(function (s) { return !s.control; }).length;
@@ -39,7 +39,10 @@
       ? ", earthquake weather among them." : ".");
   $("draws").textContent = D.draws.toLocaleString();
   $("nq").textContent = D.n_quake_days.toLocaleString();
-  $("years").textContent = D.years[0] + "–" + D.years[1];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
+                "September", "October", "November", "December"];
+  var last = D.last ? D.last.split("-").map(Number) : null;  // "2026-11-28" -> 28 November 2026
+  $("years").textContent = D.years[0] + (last ? " to " + last[2] + " " + MONTHS[last[1] - 1] + " " + last[0] : "–" + D.years[1]);
   $("skipped").textContent = D.skipped.join(" and ");
   $("built").textContent = D.generated;
 })();
