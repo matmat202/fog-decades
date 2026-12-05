@@ -68,12 +68,39 @@ const FOG = {
     return s + (gaps.length ? ` (no ${and(gaps)} reading)` : "");
   },
   // each time of day's share of low readings, averaged over the summers from `from` to `to` (null where none read it)
-  hourMeans(st, from, to = Infinity) {
+  hourMeans(st, from, to = Infinity) { return FOG.means(st, "hours", from, to); },
+  // the same for any per-summer list of shares: "hours" (8 times of day) or "months" (Jun, Jul, Aug)
+  means(st, field, from, to = Infinity) {
     const ys = st.years.filter(r => r.year >= from && r.year <= to);
-    return st.years[0].hours.map((_, i) => {
-      const xs = ys.map(r => r.hours[i]).filter(v => v != null);
+    return st.years[0][field].map((_, i) => {
+      const xs = ys.map(r => r[field][i]).filter(v => v != null);
       return xs.length ? FOG.mean(xs) : null;
     });
+  },
+  // June, July or August: the picked summer's foggiest month, the usual order since trend_from, and where the
+  // 1950s drop fell by month
+  monthly(data, key, year) {
+    const st = data.stations[key], y = st.years.find(r => r.year === year);
+    if (!y) return "";
+    const name = key === "sfo" ? "SFO" : "Oakland", f = x => x.toFixed(1), M = ["June", "July", "August"];
+    const at = xs => xs.map((v, i) => [v, i]).filter(([v]) => v != null);
+    const top = xs => at(xs).reduce((a, b) => (b[0] > a[0] ? b : a)), least = xs => at(xs).reduce((a, b) => (a[0] <= b[0] ? a : b));
+    const now = FOG.means(st, "months", data.trend_from), was = FOG.means(st, "months", 1950, 1959);
+    const [hi, h] = top(y.months), [nhi, nh] = top(now), [nlo, nl] = least(now);
+    // how many summers since trend_from had that month on top (a summer missing a month is not counted)
+    const since = st.years.filter(r => r.year >= data.trend_from && r.months.every(v => v != null));
+    const wins = since.filter(r => top(r.months)[1] === nh).length;
+    let s = `Summer ${y.year} at ${name} was foggiest in ${M[h]} (${f(hi)}% of readings). ` +
+      `On average since ${data.trend_from}, ${M[nh]} is the foggiest month (${f(nhi)}%) and ${M[nl]} the clearest (${f(nlo)}%); ` +
+      `${M[nh]} came out on top in ${wins} of ${since.length} summers.`;
+    const both = was.map((w, i) => [w, now[i], i]).filter(r => r[0] != null && r[1] != null);
+    if (both.length) {
+      const [bw, bn, b] = both.reduce((a, c) => (a[0] - a[1] >= c[0] - c[1] ? a : c));
+      const flat = both.filter(([w, n]) => Math.abs(w - n) < 1).map(([, , i]) => M[i]);
+      if (bw > bn) s += ` Against the 1950s the biggest drop is in ${M[b]}: ${f(bw)}% then, ${f(bn)}% since`;
+      s += flat.length ? `${bw > bn ? ", while" : " Against the 1950s,"} ${flat.join(" and ")} ${flat.length > 1 ? "have" : "has"} moved less than a point.` : bw > bn ? "." : "";
+    }
+    return s;
   },
   // one summer's day in words: the time the low cloud peaked, the time it was least, against the usual peak
   when(data, key, year) {
@@ -152,13 +179,14 @@ function stats(data, key) {
   ];
 }
 
-// the picked summer's 8 times of day as bars, each with a tick at the average summer since trend_from
-function hours(el, data, key, year) {
-  const st = data.stations[key], y = st.years.find(r => r.year === year), mean = FOG.hourMeans(st, data.trend_from);
-  const was = FOG.hourMeans(st, 1950, 1959);
-  const top = Math.max(10, ...[...y.hours, ...mean, ...was].filter(v => v != null));
-  el.innerHTML = data.hours.map((t, i) => {
-    const v = y.hours[i], m = mean[i], o = was[i];
+// the picked summer's 8 times of day (or 3 months, field "months") as bars, each with a tick at the average
+// summer since trend_from and a dashed one at the average 1950s summer
+function hours(el, data, key, year, field = "hours") {
+  const st = data.stations[key], y = st.years.find(r => r.year === year), mean = FOG.means(st, field, data.trend_from);
+  const was = FOG.means(st, field, 1950, 1959), labels = field === "hours" ? data.hours : [6, 7, 8].map(FOG.month);
+  const top = Math.max(10, ...[...y[field], ...mean, ...was].filter(v => v != null));
+  el.innerHTML = labels.map((t, i) => {
+    const v = y[field][i], m = mean[i], o = was[i];
     return `<div class="hr" role="listitem" aria-label="${t}: ${v == null ? "no readings" : v.toFixed(1) + "% low cloud"}">` +
       `<span class="v">${v == null ? "–" : Math.round(v) + "%"}</span>` +
       `<span class="col"><i class="bar" style="height:${v == null ? 0 : (100 * v / top).toFixed(1)}%"></i>` +
@@ -264,6 +292,8 @@ async function main() {
     document.getElementById("when").textContent = FOG.when(data, key, pick.year);
     document.getElementById("then").textContent = FOG.then(data, key);
     hours(document.getElementById("hours"), data, key, pick.year);
+    document.getElementById("monthly").textContent = FOG.monthly(data, key, pick.year);
+    hours(document.getElementById("months"), data, key, pick.year, "months");
     days(document.getElementById("days"), data, key, pick);
     const i = years().indexOf(pick.year);
     document.getElementById("prev").disabled = i <= 0;
