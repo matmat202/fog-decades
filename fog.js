@@ -128,6 +128,22 @@ const FOG = {
     s += bw > bn ? ` The biggest drop is at ${data.hours[b]}: ${f(bw)}% of readings then, ${f(bn)}% since.` : "";
     return s + " Whether that is weather or a change in how ceilings were reported is not settled (below).";
   },
+  // the n foggiest and n clearest summers on record, a tie going to the earlier summer
+  records(data, key, n = 5) {
+    const ys = data.stations[key].years.slice();
+    const by = sign => ys.slice().sort((a, b) => sign * (b.share - a.share) || a.year - b.year).slice(0, n);
+    return { fog: by(1), clear: by(-1) };
+  },
+  // the records in words: the two extremes, and how many of each list fall since trend_from beside how many summers do
+  recordSay(data, key, n = 5) {
+    const st = data.stations[key], { fog, clear } = FOG.records(data, key, n);
+    if (!fog.length) return "";
+    const name = key === "sfo" ? "SFO" : "Oakland", f = r => `${r.year} (${r.share.toFixed(1)}%)`;
+    const since = rs => rs.filter(r => r.year >= data.trend_from).length;
+    return `The foggiest summer at ${name} was ${f(fog[0])}, the clearest ${f(clear[0])}. ` +
+      `Since ${data.trend_from}: ${since(fog)} of the ${fog.length} foggiest, ${since(clear)} of the ${clear.length} clearest, ` +
+      `and ${since(st.years)} of all ${st.years.length} summers.`;
+  },
   // the address of a picked airport, summer and day: #sfo-1990-07-15, #oak-2010, or #sfo
   link(data, key, year, day) {
     return "#" + key + (year == null ? "" : "-" + year + (day != null && data.days[day] ? "-" + data.days[day] : ""));
@@ -194,6 +210,15 @@ function hours(el, data, key, year, field = "hours") {
       (o == null ? "" : `<i class="old" style="bottom:${(100 * o / top).toFixed(1)}%"></i>`) +
       `</span><span class="t">${t}</span></div>`;
   }).join("");
+}
+
+// the record summers as buttons; a tap picks that summer, and the one already picked is pressed
+function records(el, data, key, year) {
+  const { fog, clear } = FOG.records(data, key);
+  const row = (label, rs) => `<div class="rec" role="group" aria-label="${label} summers"><span class="rl">${label}</span>` +
+    rs.map(r => `<button type="button" data-year="${r.year}" aria-pressed="${r.year === year}">` +
+      `${r.year} <small>${r.share.toFixed(1)}%</small></button>`).join("") + `</div>`;
+  el.innerHTML = row("Foggiest", fog) + row("Clearest", clear);
 }
 
 // the picked summer's days as buttons, shaded like the grid; the picked day is pressed
@@ -295,6 +320,8 @@ async function main() {
     document.getElementById("monthly").textContent = FOG.monthly(data, key, pick.year);
     hours(document.getElementById("months"), data, key, pick.year, "months");
     days(document.getElementById("days"), data, key, pick);
+    document.getElementById("record-say").textContent = FOG.recordSay(data, key);
+    records(document.getElementById("records"), data, key, pick.year);
     const i = years().indexOf(pick.year);
     document.getElementById("prev").disabled = i <= 0;
     document.getElementById("next").disabled = i >= years().length - 1;
@@ -329,6 +356,11 @@ async function main() {
     if (again) again.focus({ preventScroll: true });
     reveal();
   });
+  document.getElementById("records").addEventListener("click", e => {
+    const b = e.target.closest("button[data-year]");
+    if (!b) return;
+    pick.year = Number(b.dataset.year); pick.day = null; picked(); reveal();
+  });
   document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => { key = b.dataset.stn; picked(); }));
   // the share sheet on a phone, the clipboard elsewhere; if neither works the link just opens itself
   share.addEventListener("click", async e => {
@@ -345,4 +377,4 @@ async function main() {
 }
 
 if (typeof window !== "undefined") main();
-else module.exports = { FOG, stats, hours, days };
+else module.exports = { FOG, stats, hours, days, records };

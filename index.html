@@ -72,6 +72,13 @@
   #monthly { max-width:62ch; }
   .hr .v { color:var(--fg); }
   .hr .t { white-space:nowrap; }
+  #record-say { margin:0 0 6px; max-width:62ch; }
+  .rec { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 6px; }
+  .rec .rl { flex-basis:100%; color:var(--muted); font-size:.9rem; }
+  .rec button { font:inherit; font-size:.9rem; min-height:44px; padding:4px 10px; border:1px solid var(--line); background:transparent; color:var(--fg); border-radius:8px; cursor:pointer; }
+  .rec button small { color:var(--muted); font-size:.8rem; }
+  .rec button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .rec button:focus-visible { outline:3px solid var(--accent); outline-offset:1px; }
 </style>
 </head>
 <body>
@@ -110,6 +117,10 @@
     <p id="monthly" aria-live="polite"></p>
     <div class="hours months" id="months" role="list" aria-label="Share of readings with low cloud in each month, picked summer"></div>
     <p class="note">The bar is the picked summer's share of that month's readings with low cloud; the lines are the same averages as above.</p>
+    <h3>Foggiest and clearest summers</h3>
+    <p id="record-say"></p>
+    <div id="records"></div>
+    <p class="note">Each summer's share of all its readings with low cloud, as on the bars beside the grid. Tap one to read it.</p>
   </figure>
 
   <p class="note">Same airport, older questions: <a href="lore/">do the old weather sayings work in San Francisco?</a></p>
