@@ -387,7 +387,7 @@ async function main() {
   share.addEventListener("click", async e => {
     const url = share.href;
     try {
-      if (navigator.share) { e.preventDefault(); await navigator.share({ title: document.title, text: document.getElementById("readout").textContent, url }); }
+      if (navigator.share) { e.preventDefault(); await navigator.share({ title: document.title, text: ["readout", "odds"].map(id => document.getElementById(id).textContent).filter(Boolean).join(" "), url }); }
       else if (navigator.clipboard) { e.preventDefault(); await navigator.clipboard.writeText(url); share.textContent = "Link copied"; }
     } catch (_) { /* dismissed or refused: the href is still in the address bar */ }
   });
