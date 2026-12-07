@@ -51,6 +51,26 @@ const FOG = {
     }
     return s;
   },
+  // one date across the summers since trend_from: how many had low cloud at any reading that day (a day with too
+  // few readings is left out), the same share over every summer day, and the likeliest and least likely dates
+  dateOdds(data, key, day) {
+    const ys = data.stations[key].years.filter(r => r.year >= data.trend_from);
+    const at = i => { const vs = ys.map(r => r.days[i]).filter(v => v >= 0); return { i, low: vs.filter(v => v > 0).length, n: vs.length }; };
+    const all = data.days.map((_, i) => at(i)).filter(c => c.n), p = c => c.low / c.n;
+    const low = all.reduce((s, c) => s + c.low, 0), n = all.reduce((s, c) => s + c.n, 0);
+    return { ...at(day), avg: n ? low / n : null,
+      best: all.reduce((a, c) => (p(c) > p(a) ? c : a), all[0]), worst: all.reduce((a, c) => (p(c) < p(a) ? c : a), all[0]) };
+  },
+  dateSay(data, key, day) {
+    if (day == null || !data.days[day]) return "";
+    const o = FOG.dateOdds(data, key, day), name = key === "sfo" ? "SFO" : "Oakland";
+    if (!o.n) return "";
+    const when = i => { const [m, d] = data.days[i].split("-").map(Number); return `${FOG.month(m)} ${d}`; };
+    const pc = c => Math.round(100 * c.low / c.n) + "%";
+    return `Any year: since ${data.trend_from}, ${name} has had low cloud on ${when(day)} in ${o.low} of ${o.n} summers (${pc(o)}), ` +
+      `against ${Math.round(100 * o.avg)}% for the average summer day. The likeliest date is ${when(o.best.i)} (${pc(o.best)}), ` +
+      `the least ${when(o.worst.i)} (${pc(o.worst)}).`;
+  },
   // which of a day's readings had low cloud, by clock time: "low cloud at 5am and 8am, 2 of 8 readings".
   // Three or more low readings in a row read as a span; a reading that is missing is said, not counted as clear.
   dayTimes(data, y, day) {
@@ -314,6 +334,7 @@ async function main() {
     share.textContent = pick.day == null ? "Link to this summer" : "Link to this day";
     sel.innerHTML = years().slice().reverse().map(y => `<option${y === pick.year ? " selected" : ""}>${y}</option>`).join("");
     document.getElementById("readout").textContent = FOG.readout(data, key, pick.year, pick.day);
+    document.getElementById("odds").textContent = FOG.dateSay(data, key, pick.day);
     document.getElementById("when").textContent = FOG.when(data, key, pick.year);
     document.getElementById("then").textContent = FOG.then(data, key);
     hours(document.getElementById("hours"), data, key, pick.year);

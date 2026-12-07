@@ -50,6 +50,8 @@
   .days button[aria-pressed="true"] { outline:2px solid var(--fg); outline-offset:1px; font-weight:700; }
   .days button:focus-visible { outline:3px solid var(--accent); outline-offset:1px; }
   #readout { margin:0 0 4px; max-width:62ch; min-height:3em; }
+  #odds { margin:0 0 4px; max-width:62ch; color:var(--muted); }
+  #odds:empty { display:none; }
   .share { margin:0 0 8px; font-size:.9rem; }
   .share a { display:inline-block; padding:10px 0; }
   h3 { font-size:1rem; margin:18px 0 4px; }
@@ -101,6 +103,7 @@
       <button type="button" id="next" aria-label="Later summer">&rsaquo;</button>
     </div>
     <p id="readout" aria-live="polite"></p>
+    <p id="odds" aria-live="polite"></p>
     <p class="share"><a id="permalink" href="#sfo">Link to this summer</a></p>
     <div class="days" id="days" role="group"></div>
     <div class="legend">clear <i id="ramp"></i> low cloud all day</div>
