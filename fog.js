@@ -71,6 +71,18 @@ const FOG = {
       `against ${Math.round(100 * o.avg)}% for the average summer day. The likeliest date is ${when(o.best.i)} (${pc(o.best)}), ` +
       `the least ${when(o.worst.i)} (${pc(o.worst)}).`;
   },
+  // the same summer, or the same day, at the other airport, so a pick reads across the Bay without switching tabs
+  across(data, key, year, day) {
+    const ok = key === "sfo" ? "oak" : "sfo", name = k => (k === "sfo" ? "SFO" : "Oakland");
+    const y = data.stations[ok].years.find(r => r.year === year), me = data.stations[key].years.find(r => r.year === year);
+    if (!me) return "";
+    if (!y) return `${name(ok)} has no record for summer ${year}.`;
+    if (day != null && data.days[day]) {
+      const [m, d] = data.days[day].split("-").map(Number), there = y.days[day];
+      return `Same day at ${name(ok)}, ${FOG.month(m)} ${d} ${year}: ` + (there < 0 ? "too few readings to say." : FOG.dayTimes(data, y, day) + ".");
+    }
+    return `Same summer at ${name(ok)}: ${y.share.toFixed(1)}% of readings had low cloud, against ${me.share.toFixed(1)}% at ${name(key)}.`;
+  },
   // which of a day's readings had low cloud, by clock time: "low cloud at 5am and 8am, 2 of 8 readings".
   // Three or more low readings in a row read as a span; a reading that is missing is said, not counted as clear.
   dayTimes(data, y, day) {
@@ -335,6 +347,10 @@ async function main() {
     sel.innerHTML = years().slice().reverse().map(y => `<option${y === pick.year ? " selected" : ""}>${y}</option>`).join("");
     document.getElementById("readout").textContent = FOG.readout(data, key, pick.year, pick.day);
     document.getElementById("odds").textContent = FOG.dateSay(data, key, pick.day);
+    document.getElementById("across-say").textContent = FOG.across(data, key, pick.year, pick.day);
+    const other = key === "sfo" ? "oak" : "sfo", sw = document.getElementById("across-go");
+    sw.dataset.stn = other; sw.textContent = `Show ${other === "sfo" ? "SFO" : "Oakland"}`;
+    sw.hidden = !data.stations[other].years.some(r => r.year === pick.year);
     document.getElementById("when").textContent = FOG.when(data, key, pick.year);
     document.getElementById("then").textContent = FOG.then(data, key);
     hours(document.getElementById("hours"), data, key, pick.year);
@@ -383,6 +399,8 @@ async function main() {
     pick.year = Number(b.dataset.year); pick.day = null; picked(); reveal();
   });
   document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => { key = b.dataset.stn; picked(); }));
+  // the other airport, same summer and day: the tab's own switch, then back to the readout it changed
+  document.getElementById("across-go").addEventListener("click", e => { key = e.currentTarget.dataset.stn; picked(); reveal(); });
   // the share sheet on a phone, the clipboard elsewhere; if neither works the link just opens itself
   share.addEventListener("click", async e => {
     const url = share.href;

@@ -52,6 +52,9 @@
   #readout { margin:0 0 4px; max-width:62ch; min-height:3em; }
   #odds { margin:0 0 4px; max-width:62ch; color:var(--muted); }
   #odds:empty { display:none; }
+  #across { margin:0 0 4px; max-width:62ch; }
+  #across button { display:block; font:inherit; font-size:.9rem; min-height:44px; padding:6px 12px; margin:6px 0 0; border:1px solid var(--line); background:transparent; color:var(--accent); border-radius:8px; cursor:pointer; }
+  #across button[hidden] { display:none; }
   .share { margin:0 0 8px; font-size:.9rem; }
   .share a { display:inline-block; padding:10px 0; }
   h3 { font-size:1rem; margin:18px 0 4px; }
@@ -104,6 +107,7 @@
     </div>
     <p id="readout" aria-live="polite"></p>
     <p id="odds" aria-live="polite"></p>
+    <p id="across"><span id="across-say" aria-live="polite"></span> <button type="button" id="across-go" data-stn="oak">Show Oakland</button></p>
     <p class="share"><a id="permalink" href="#sfo">Link to this summer</a></p>
     <div class="days" id="days" role="group"></div>
     <div class="legend">clear <i id="ramp"></i> low cloud all day</div>
