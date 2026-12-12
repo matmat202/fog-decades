@@ -46,6 +46,12 @@
   .days { display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; max-width:420px; margin:8px 0 10px; }
   .days .wd { text-align:center; font-size:.75rem; color:var(--muted); }
   .days button { font:inherit; font-size:.8rem; min-height:34px; padding:0; border:1px solid transparent; border-radius:4px; cursor:pointer; white-space:nowrap; }
+  .days button.odds { min-height:44px; line-height:1.15; }
+  .days button small { display:block; font-size:.7rem; }
+  .calview { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 0; }
+  .calview button { font:inherit; font-size:.9rem; min-height:44px; padding:6px 12px; border:1px solid var(--line); background:transparent; color:var(--fg); border-radius:8px; cursor:pointer; }
+  .calview button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  #calsay:empty { display:none; }
   .days button.none { background:transparent; color:var(--muted); border:1px dashed var(--line); }
   .days button[aria-pressed="true"] { outline:2px solid var(--fg); outline-offset:1px; font-weight:700; }
   .days button:focus-visible { outline:3px solid var(--accent); outline-offset:1px; }
@@ -109,8 +115,10 @@
     <p id="odds" aria-live="polite"></p>
     <p id="across"><span id="across-say" aria-live="polite"></span> <button type="button" id="across-go" data-stn="oak">Show Oakland</button></p>
     <p class="share"><a id="permalink" href="#sfo">Link to this summer</a></p>
+    <div class="calview" id="calview" role="group" aria-label="Calendar shows"><button type="button" data-odds="0" id="calview-year" aria-pressed="true">This summer</button><button type="button" data-odds="1" id="calview-odds" aria-pressed="false">Every summer</button></div>
+    <p class="note" id="calsay" aria-live="polite"></p>
     <div class="days" id="days" role="group"></div>
-    <div class="legend">clear <i id="ramp"></i> low cloud all day</div>
+    <div class="legend"><span id="legend-lo">clear</span> <i id="ramp"></i> <span id="legend-hi">low cloud all day</span></div>
     <figcaption>One row per summer (June to August), one cell per day. A cell's shade is how many of the
       day's eight 3-hourly readings (2am to 11pm) had the cloud ceiling at or below <span class="lowm">400</span> m. The bar at the right is
       that summer's share of all readings, and the line across the bars is each decade's average. Blank cells are days with too few readings; a blank row is a summer with no record.

@@ -53,12 +53,14 @@ const FOG = {
   },
   // one date across the summers since trend_from: how many had low cloud at any reading that day (a day with too
   // few readings is left out), the same share over every summer day, and the likeliest and least likely dates
-  dateOdds(data, key, day) {
+  dateShares(data, key) {
     const ys = data.stations[key].years.filter(r => r.year >= data.trend_from);
-    const at = i => { const vs = ys.map(r => r.days[i]).filter(v => v >= 0); return { i, low: vs.filter(v => v > 0).length, n: vs.length }; };
-    const all = data.days.map((_, i) => at(i)).filter(c => c.n), p = c => c.low / c.n;
+    return data.days.map((_, i) => { const vs = ys.map(r => r.days[i]).filter(v => v >= 0); return { i, low: vs.filter(v => v > 0).length, n: vs.length }; });
+  },
+  dateOdds(data, key, day) {
+    const cs = FOG.dateShares(data, key), all = cs.filter(c => c.n), p = c => c.low / c.n;
     const low = all.reduce((s, c) => s + c.low, 0), n = all.reduce((s, c) => s + c.n, 0);
-    return { ...at(day), avg: n ? low / n : null,
+    return { ...cs[day], avg: n ? low / n : null,
       best: all.reduce((a, c) => (p(c) > p(a) ? c : a), all[0]), worst: all.reduce((a, c) => (p(c) < p(a) ? c : a), all[0]) };
   },
   dateSay(data, key, day) {
@@ -70,6 +72,14 @@ const FOG = {
     return `Any year: since ${data.trend_from}, ${name} has had low cloud on ${when(day)} in ${o.low} of ${o.n} summers (${pc(o)}), ` +
       `against ${Math.round(100 * o.avg)}% for the average summer day. The likeliest date is ${when(o.best.i)} (${pc(o.best)}), ` +
       `the least ${when(o.worst.i)} (${pc(o.worst)}).`;
+  },
+  // the calendar's "every summer" view in words: what a shade means, and the likeliest and least likely dates
+  oddsSay(data, key) {
+    const o = FOG.dateOdds(data, key, 0), name = key === "sfo" ? "SFO" : "Oakland";
+    if (!o.best) return "";
+    const when = c => { const [m, d] = data.days[c.i].split("-").map(Number); return `${FOG.month(m)} ${d} (${Math.round(100 * c.low / c.n)}%)`; };
+    return `Each date's shade is the share of summers since ${data.trend_from} with low cloud at ${name} at any reading that day. ` +
+      `Likeliest ${when(o.best)}, least likely ${when(o.worst)}; tap a date for the summer picked above.`;
   },
   // the same summer, or the same day, at the other airport, so a pick reads across the Bay without switching tabs
   across(data, key, year, day) {
@@ -253,10 +263,23 @@ function records(el, data, key, year) {
   el.innerHTML = row("Foggiest", fog) + row("Clearest", clear);
 }
 
-// the picked summer's days as buttons, shaded like the grid; the picked day is pressed
+// the picked summer's days as buttons, shaded like the grid; the picked day is pressed. With pick.odds the same
+// 92 dates are shaded by how many summers since trend_from had low cloud that day, a week to a row from Jun 1
+// (a date has no weekday across years), each with its share, so a reader can scan for a clear date
 function days(el, data, key, pick) {
   const y = data.stations[key].years.find(r => r.year === pick.year), dark = matchMedia("(prefers-color-scheme: dark)").matches;
   const cal = FOG.calendar(data, pick.year);
+  if (pick.odds) {
+    const cs = FOG.dateShares(data, key);
+    el.setAttribute("aria-label", `Every summer since ${data.trend_from}, date by date`);
+    el.innerHTML = cal.cells.map(c => {
+      const o = cs[c.i], bg = o.n ? FOG.shade(8 * o.low / o.n, dark) : null, pc = o.n ? Math.round(100 * o.low / o.n) + "%" : "–";
+      const say = o.n ? `low cloud in ${o.low} of ${o.n} summers (${pc})` : "too few readings";
+      return `<button type="button" class="day odds${bg ? "" : " none"}" data-day="${c.i}" aria-pressed="${pick.day === c.i}"` +
+        ` aria-label="${c.name}: ${say}" style="${bg ? `background:${bg};color:${FOG.ink(bg)};` : ""}">${c.d === 1 ? c.name : c.d}<small>${pc}</small></button>`;
+    }).join("");
+    return;
+  }
   el.setAttribute("aria-label", `Summer ${pick.year}, day by day`);
   el.innerHTML = ["S", "M", "T", "W", "T", "F", "S"].map(w => `<span class="wd" aria-hidden="true">${w}</span>`).join("") +
     cal.cells.map(c => {
@@ -357,6 +380,12 @@ async function main() {
     document.getElementById("monthly").textContent = FOG.monthly(data, key, pick.year);
     hours(document.getElementById("months"), data, key, pick.year, "months");
     days(document.getElementById("days"), data, key, pick);
+    document.querySelectorAll("#calview button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.odds === "1") === String(!!pick.odds)));
+    document.getElementById("calview-year").textContent = `Summer ${pick.year}`;
+    document.getElementById("calview-odds").textContent = `Every summer since ${data.trend_from}`;
+    document.getElementById("calsay").textContent = pick.odds ? FOG.oddsSay(data, key) : "";
+    document.getElementById("legend-lo").textContent = pick.odds ? "no summer" : "clear";
+    document.getElementById("legend-hi").textContent = pick.odds ? "every summer" : "low cloud all day";
     document.getElementById("record-say").textContent = FOG.recordSay(data, key);
     records(document.getElementById("records"), data, key, pick.year);
     const i = years().indexOf(pick.year);
@@ -392,6 +421,11 @@ async function main() {
     const again = document.querySelector(`#days [data-day="${i}"]`);
     if (again) again.focus({ preventScroll: true });
     reveal();
+  });
+  // the calendar's two views: the picked summer, or every summer since trend_from; the day pick carries over
+  document.getElementById("calview").addEventListener("click", e => {
+    const b = e.target.closest("button[data-odds]");
+    if (b) { pick.odds = b.dataset.odds === "1"; show(); }
   });
   document.getElementById("records").addEventListener("click", e => {
     const b = e.target.closest("button[data-year]");
