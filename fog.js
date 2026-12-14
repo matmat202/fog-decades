@@ -186,19 +186,20 @@ const FOG = {
       `Since ${data.trend_from}: ${since(fog)} of the ${fog.length} foggiest, ${since(clear)} of the ${clear.length} clearest, ` +
       `and ${since(st.years)} of all ${st.years.length} summers.`;
   },
-  // the address of a picked airport, summer and day: #sfo-1990-07-15, #oak-2010, or #sfo
-  link(data, key, year, day) {
-    return "#" + key + (year == null ? "" : "-" + year + (day != null && data.days[day] ? "-" + data.days[day] : ""));
+  // the address of a picked airport, summer and day: #sfo-1990-07-15, #oak-2010, or #sfo; the calendar's
+  // every-summer view adds -every (#sfo-every, #sfo-1990-07-15-every), so "which date is clearest" can be shared
+  link(data, key, year, day, odds) {
+    return "#" + key + (year == null ? "" : "-" + year + (day != null && data.days[day] ? "-" + data.days[day] : "")) + (odds ? "-every" : "");
   },
   // the reverse: null for anything that is not an airport; a summer the airport has no record of, or a day
   // outside the season, comes back as null so the page falls back to its default rather than a blank readout
   unlink(data, hash) {
-    const m = /^#?(sfo|oak)(?:-(\d{4})(?:-(\d\d-\d\d))?)?$/i.exec(hash || "");
+    const m = /^#?(sfo|oak)(?:-(\d{4})(?:-(\d\d-\d\d))?)?(-every)?$/i.exec(hash || "");
     if (!m) return null;
-    const key = m[1].toLowerCase(), year = m[2] ? Number(m[2]) : null;
-    if (year == null || !data.stations[key].years.some(r => r.year === year)) return { key, year: null, day: null };
+    const key = m[1].toLowerCase(), year = m[2] ? Number(m[2]) : null, odds = !!m[4];
+    if (year == null || !data.stations[key].years.some(r => r.year === year)) return { key, year: null, day: null, odds };
     const day = m[3] ? data.days.indexOf(m[3]) : -1;
-    return { key, year, day: day < 0 ? null : day };
+    return { key, year, day: day < 0 ? null : day, odds };
   },
   // one summer as a calendar, a week to a row from Sunday: the columns before Jun 1, then one cell a day.
   // The grid's cells are 2-3 px wide on a phone, too small to tap a day; these are about 48.
@@ -360,13 +361,13 @@ async function main() {
   const open = () => {
     const h = FOG.unlink(data, location.hash);
     if (!h) return;
-    key = h.key; pick.year = h.year == null ? years()[years().length - 1] : h.year; pick.day = h.day;
+    key = h.key; pick.year = h.year == null ? years()[years().length - 1] : h.year; pick.day = h.day; pick.odds = h.odds;
   };
   const share = document.getElementById("permalink");
   const show = () => {
     if (!years().includes(pick.year)) { pick.year = years()[years().length - 1]; pick.day = null; }
-    share.href = FOG.link(data, key, pick.year, pick.day);
-    share.textContent = pick.day == null ? "Link to this summer" : "Link to this day";
+    share.href = FOG.link(data, key, pick.year, pick.day, pick.odds);
+    share.textContent = pick.odds ? "Link to this view" : pick.day == null ? "Link to this summer" : "Link to this day";
     sel.innerHTML = years().slice().reverse().map(y => `<option${y === pick.year ? " selected" : ""}>${y}</option>`).join("");
     document.getElementById("readout").textContent = FOG.readout(data, key, pick.year, pick.day);
     document.getElementById("odds").textContent = FOG.dateSay(data, key, pick.day);
@@ -397,7 +398,7 @@ async function main() {
     layout = draw(canvas, data, key, pick);
   };
   // every pick rewrites the address in place (no history entry per tap), so the URL bar is always this view
-  const picked = () => { show(); history.replaceState(null, "", FOG.link(data, key, pick.year, pick.day)); };
+  const picked = () => { show(); history.replaceState(null, "", FOG.link(data, key, pick.year, pick.day, pick.odds)); };
   // a tap's answer is the readout; on a phone it can sit a screen below the grid, so bring it into view
   const reveal = () => {
     const r = document.getElementById("readout"), q = r.getBoundingClientRect();
@@ -425,7 +426,7 @@ async function main() {
   // the calendar's two views: the picked summer, or every summer since trend_from; the day pick carries over
   document.getElementById("calview").addEventListener("click", e => {
     const b = e.target.closest("button[data-odds]");
-    if (b) { pick.odds = b.dataset.odds === "1"; show(); }
+    if (b) { pick.odds = b.dataset.odds === "1"; picked(); }
   });
   document.getElementById("records").addEventListener("click", e => {
     const b = e.target.closest("button[data-year]");
@@ -439,7 +440,7 @@ async function main() {
   share.addEventListener("click", async e => {
     const url = share.href;
     try {
-      if (navigator.share) { e.preventDefault(); await navigator.share({ title: document.title, text: ["readout", "odds"].map(id => document.getElementById(id).textContent).filter(Boolean).join(" "), url }); }
+      if (navigator.share) { e.preventDefault(); await navigator.share({ title: document.title, text: ["readout", "odds", "calsay"].map(id => document.getElementById(id).textContent).filter(Boolean).join(" "), url }); }
       else if (navigator.clipboard) { e.preventDefault(); await navigator.clipboard.writeText(url); share.textContent = "Link copied"; }
     } catch (_) { /* dismissed or refused: the href is still in the address bar */ }
   });
